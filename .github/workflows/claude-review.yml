@@ -24,7 +24,7 @@ jobs:
           # The review needs history to reason about what changed and why.
           fetch-depth: 0
 
-      - uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         id: review
         with:
           # Dependabot pull requests are reviewed too; a passing review lets
