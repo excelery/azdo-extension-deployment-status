@@ -39,7 +39,7 @@
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.4",
     "knip": "^6.55.0",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "sass": "^1.109.0",
     "sass-loader": "^17.1.1",
     "style-loader": "^4.0.0",
