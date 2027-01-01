@@ -10,7 +10,10 @@
       "azure-devops-extension-sdk": "$azure-devops-extension-sdk"
     },
     "glob": "^15.0.14",
-    "minimatch": "^11.0.25"
+    "minimatch": "^11.0.25",
+    "vite": {
+      "sass": "$sass"
+    }
   },
   "scripts": {
     "clean": "rimraf ./dist ./out",
@@ -42,7 +45,7 @@
     "css-loader": "^7.1.4",
     "knip": "^6.59.0",
     "rimraf": "^6.1.7",
-    "sass": "^1.109.0",
+    "sass": "^2.3.0",
     "sass-loader": "^17.2.0",
     "style-loader": "^4.0.0",
     "tfx-cli": "^0.24.2",
