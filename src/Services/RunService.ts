@@ -13,7 +13,8 @@ import {
     showsAllDeployments,
     siblingPipelines,
     siblingRuns,
-    stagesWaitingForApproval,
+    waitingStages,
+    WaitingStage,
 } from "../Runs";
 import AzdoClient from "./AzdoClient";
 
@@ -82,7 +83,7 @@ class RunService {
 
     /**
      * The runs in progress that include the work item: the runs an Integrated in build link will name
-     * when they complete, with their stages waiting for an approval.
+     * when they complete, with their stages waiting for approvals and checks.
      */
     public async runningRuns(workItem: WorkItem): Promise<Run[]> {
         const perRepository = await Promise.all(
@@ -98,7 +99,7 @@ class RunService {
                 return undefined;
             }
             const showsWaiting = showsAllDeployments(build, workItem.configs);
-            return runOf(build, showsWaiting ? await this.stagesWaitingForApproval(build) : []);
+            return runOf(build, showsWaiting ? await this.waitingStages(build) : []);
         });
         return runs.filter((run): run is Run => !!run);
     }
@@ -146,14 +147,14 @@ class RunService {
     }
 
     /** An unreadable timeline only hides the waiting stages; the run's deployments still show. */
-    private async stagesWaitingForApproval(build: Build): Promise<string[]> {
+    private async waitingStages(build: Build): Promise<WaitingStage[]> {
         try {
             const timeline = await AzdoClient.get<{ records: TimelineRecord[] }>(
                 `_apis/build/builds/${build.id}/timeline`,
                 "7.1",
                 build.project && build.project.id
             );
-            return stagesWaitingForApproval(timeline && timeline.records);
+            return waitingStages(timeline && timeline.records);
         } catch {
             return [];
         }

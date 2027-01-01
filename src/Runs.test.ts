@@ -16,7 +16,7 @@ import {
     showsAllDeployments,
     siblingPipelines,
     siblingRuns,
-    stagesWaitingForApproval,
+    waitingStages,
 } from "./Runs";
 
 const PROJECT = "e059db8d-bce7-4cd6-a9fe-f44e0ab31c82";
@@ -107,7 +107,7 @@ describe("includesWorkItem", () => {
     });
 });
 
-describe("stagesWaitingForApproval", () => {
+describe("waitingStages", () => {
     // The shape of run 2205: Test deployed, Prod waits for approval.
     const timeline = [
         { id: "s1", type: "Stage", name: "Deploy to Test", identifier: "Test", state: "completed" },
@@ -117,33 +117,54 @@ describe("stagesWaitingForApproval", () => {
     ];
 
     it("names the stage of an approval in progress by its identifier", () => {
-        expect(stagesWaitingForApproval(timeline)).toEqual(["Prod"]);
+        expect(waitingStages(timeline)).toEqual([{ name: "Prod", result: "waitingForApproval" }]);
     });
 
-    it("ignores approvals already given", () => {
+    it.each(["Checkpoint.TaskCheck", "Checkpoint.ExclusiveLock", "Checkpoint.Authorization"])(
+        "shows a stage held by another check, %s, as waiting",
+        (type) => {
+            expect(waitingStages(timeline.map((record) => (record.id === "a2" ? { ...record, type } : record)))).toEqual([
+                { name: "Prod", result: "waiting" },
+            ]);
+        }
+    );
+
+    it("names the approval when a stage waits for an approval and another check, in any order", () => {
+        const check = { id: "a3", parentId: "c2", type: "Checkpoint.TaskCheck", state: "inProgress" };
+        const expected = [{ name: "Prod", result: "waitingForApproval" }];
+        expect(waitingStages([...timeline, check])).toEqual(expected);
+        expect(waitingStages([check, ...timeline])).toEqual(expected);
+    });
+
+    it("keeps a stage waiting while its checkpoint is in progress and the approval is given", () => {
+        const given = timeline.map((record) => (record.id === "a2" ? { ...record, state: "completed" } : record));
+        expect(waitingStages(given)).toEqual([{ name: "Prod", result: "waiting" }]);
+    });
+
+    it("ignores a checkpoint that is completed", () => {
         expect(
-            stagesWaitingForApproval(
-                timeline.map((record) => (record.id === "a2" ? { ...record, state: "completed" } : record))
+            waitingStages(
+                timeline.map((record) => (record.parentId ? { ...record, state: "completed" } : record))
             )
         ).toEqual([]);
     });
 
     it("falls back to the stage name without an identifier", () => {
         expect(
-            stagesWaitingForApproval(
+            waitingStages(
                 timeline.map((record) => (record.id === "s2" ? { ...record, identifier: null } : record))
             )
-        ).toEqual(["Deploy to Prod"]);
+        ).toEqual([{ name: "Deploy to Prod", result: "waitingForApproval" }]);
     });
 
     it("ignores an approval without a stage, and parent cycles", () => {
         expect(
-            stagesWaitingForApproval([
+            waitingStages([
                 { id: "a", parentId: "b", type: "Checkpoint.Approval", state: "inProgress" },
                 { id: "b", parentId: "a", type: "Checkpoint" },
             ])
         ).toEqual([]);
-        expect(stagesWaitingForApproval(undefined)).toEqual([]);
+        expect(waitingStages(undefined)).toEqual([]);
     });
 });
 
@@ -213,8 +234,10 @@ describe("buildLinkIds", () => {
 });
 
 describe("waitingDeployments", () => {
+    const PROD_WAITING = { name: "Prod", result: "waitingForApproval" } as const;
+
     const build = { id: 2205, buildNumber: "20261008.1", project: { id: PROJECT }, definition: { id: 27, name: "Web" } };
-    const stages = [runOf(build, ["Prod"])];
+    const stages = [runOf(build, [PROD_WAITING])];
     const prod = { projectId: PROJECT, environmentId: 22, environmentName: "prod" };
     const oldProd = { projectId: PROJECT, environmentId: 21, environmentName: "old-prod" };
 
@@ -238,6 +261,12 @@ describe("waitingDeployments", () => {
                 finishTime: "",
             },
         ]);
+    });
+
+    it("keeps what the stage waits for", () => {
+        const held = [runOf(build, [{ name: "Prod", result: "waiting" }])];
+        const placed = waitingDeployments(held, [{ environment: prod, raw: [record(1100, "2026-10-01T10:00:00Z")] }]);
+        expect(placed.map((deployment) => deployment.result)).toEqual(["waiting"]);
     });
 
     it("places it only in the environment of the most recent record for the stage", () => {
@@ -267,7 +296,7 @@ describe("waitingDeployments", () => {
     });
 
     it("needs the run's pipeline", () => {
-        expect(waitingDeployments([runOf({ id: 1 }, ["Prod"])], [{ environment: prod, raw: [record(3, "")] }])).toEqual([]);
+        expect(waitingDeployments([runOf({ id: 1 }, [PROD_WAITING])], [{ environment: prod, raw: [record(3, "")] }])).toEqual([]);
     });
 });
 
@@ -340,11 +369,11 @@ describe("siblingRuns", () => {
 describe("mergeRuns", () => {
     it("keeps a linked run once, as found in progress with its waiting stages", () => {
         const completed = [runOf({ id: 1 }), runOf({ id: 2 })];
-        const running = [runOf({ id: 2 }, ["Prod"]), runOf({ id: 3 })];
+        const running = [runOf({ id: 2 }, [{ name: "Prod", result: "waiting" }]), runOf({ id: 3 })];
 
         expect(mergeRuns(completed, running).map((run) => [run.id, run.waitingStages])).toEqual([
             [1, []],
-            [2, ["Prod"]],
+            [2, [{ name: "Prod", result: "waiting" }]],
             [3, []],
         ]);
     });

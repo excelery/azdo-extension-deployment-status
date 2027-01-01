@@ -27,13 +27,18 @@ interface Pipeline {
     name: string;
 }
 
+/** A stage held by its approvals and checks. It has no deployment record yet. */
+export interface WaitingStage {
+    name: string;
+    result: "waitingForApproval" | "waiting";
+}
+
 export interface Run {
     id: number;
     name: string;
     /** Unknown when the run was deleted by retention: only its build link is left. */
     pipeline?: Pipeline;
-    /** Stages waiting for an approval. They have no deployment record yet. */
-    waitingStages: string[];
+    waitingStages: WaitingStage[];
     /** The commit the run was built from, and when it finished. */
     commit?: string;
     finishTime?: string;
@@ -119,7 +124,7 @@ export function inProgressDefinitions(configs: Map<string, PipelineConfig>, proj
     return definitionIds;
 }
 
-/** Whether the run's pipeline shows all deployments, so its stages waiting for an approval are read. */
+/** Whether the run's pipeline shows all deployments, so its waiting stages are read. */
 export function showsAllDeployments(build: Build, configs: Map<string, PipelineConfig>): boolean {
     const { project, definition } = build;
     const config = project && definition ? configs.get(pipelineKey(project.id, definition.id)) : undefined;
@@ -131,7 +136,7 @@ export function includesWorkItem(workItems: { id?: string | number }[] | undefin
     return (workItems || []).some((workItem) => !!workItem && Number(workItem.id) === workItemId);
 }
 
-export function runOf(build: Build, waitingStages: string[] = []): Run {
+export function runOf(build: Build, waitingStages: WaitingStage[] = []): Run {
     const { project, definition } = build;
     return {
         id: build.id,
@@ -188,7 +193,7 @@ export function siblingRuns(linked: Run[], builds: Build[]): Run[] {
 
 /**
  * A linked run is in progress again when a stage is rerun, so it can be found both ways. The run in
- * progress is kept: it carries the stages waiting for an approval.
+ * progress is kept: it carries the waiting stages.
  */
 export function mergeRuns(completed: Run[], running: Run[]): Run[] {
     const runs = new Map<number, Run>();
@@ -216,10 +221,11 @@ export function configsOf(runs: Run[], workItem: WorkItem): Map<string, Pipeline
 }
 
 /**
- * The stages of a run waiting for an approval: a stage whose checkpoint holds an approval still in
- * progress. Named by the stage identifier, as deployment records name it.
+ * The stages of a run that wait for approvals and checks: a stage whose checkpoint, or any check in it,
+ * is in progress. An approval in progress is named as such; every other check is "waiting". Named by the
+ * stage identifier, as deployment records name it.
  */
-export function stagesWaitingForApproval(timeline: TimelineRecord[] | undefined): string[] {
+export function waitingStages(timeline: TimelineRecord[] | undefined): WaitingStage[] {
     const records = new Map<string, TimelineRecord>();
     for (const record of timeline || []) {
         if (record && record.id) {
@@ -227,18 +233,21 @@ export function stagesWaitingForApproval(timeline: TimelineRecord[] | undefined)
         }
     }
 
-    const stages = new Set<string>();
+    const stages = new Map<string, WaitingStage>();
     records.forEach((record) => {
-        if (record.type !== "Checkpoint.Approval" || record.state !== "inProgress") {
+        const isCheck = record.type === "Checkpoint" || (record.type || "").startsWith("Checkpoint.");
+        if (!isCheck || record.state !== "inProgress") {
             return;
         }
         const stage = stageOf(record, records);
         const name = stage && (stage.identifier || stage.name);
-        if (name) {
-            stages.add(name);
+        if (name && record.type === "Checkpoint.Approval") {
+            stages.set(name, { name, result: "waitingForApproval" });
+        } else if (name && !stages.has(name)) {
+            stages.set(name, { name, result: "waiting" });
         }
     });
-    return Array.from(stages);
+    return Array.from(stages.values());
 }
 
 function stageOf(record: TimelineRecord, records: Map<string, TimelineRecord>): TimelineRecord | undefined {

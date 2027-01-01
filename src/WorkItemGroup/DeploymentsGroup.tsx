@@ -6,7 +6,7 @@ import {
 } from "azure-devops-extension-api/WorkItemTracking";
 
 import { DEPLOYMENT_TYPE_LABELS, DeploymentRecord } from "../Contracts";
-import { orderGroups, relativeTime } from "../Deployments";
+import { isUnfinished, orderGroups, relativeTime } from "../Deployments";
 import AzdoClient from "../Services/AzdoClient";
 import DeploymentQueryService, {
     DeploymentsResult,
@@ -37,6 +37,7 @@ const STATUS: Record<DeploymentRecord["result"], { icon: Icon; label: string }> 
     skipped: { icon: "skipped", label: "Skipped" },
     inProgress: { icon: "running", label: "In progress" },
     waitingForApproval: { icon: "waiting", label: "Waiting for approval" },
+    waiting: { icon: "waiting", label: "Waiting" },
     unknown: { icon: "queued", label: "Unknown" },
 };
 
@@ -130,7 +131,7 @@ function StatusIcon(props: { result: DeploymentRecord["result"] }): JSX.Element 
 
 /** What the subtitle says before " on <environment>": the time, or the state of an unfinished deployment. */
 function whenOf(record: DeploymentRecord): string {
-    if (record.result === "inProgress" || record.result === "waitingForApproval") {
+    if (isUnfinished(record)) {
         return STATUS[record.result].label;
     }
     return relativeTime(record.finishTime);

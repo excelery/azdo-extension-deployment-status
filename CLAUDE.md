@@ -159,10 +159,13 @@ one on the default branch, so it cannot review the pull request that introduces 
   while in progress and disappear when they complete, unless a linked run of the same pipeline was built
   from the same commit (the point above). Accepted as a limit: finding them means listing
   and filtering completed runs (`branchName=refs/tags/*` returns nothing), which was ruled out.
-- **A stage waiting for an approval has no deployment record.** The run's timeline shows it: a
-  `Checkpoint.Approval` record in progress under the stage. It is placed in the environment where the
-  pipeline's most recent record for the same stage name is, across all mapped environments, since a
-  stage can deploy to different environments over time. A stage that never deployed is not shown.
+- **A stage waiting for approvals and checks has no deployment record.** The run's timeline shows it: a
+  `Checkpoint`, or a `Checkpoint.*` record such as `Checkpoint.Approval`, in progress under the stage
+  (`waitingStages` in `Runs.ts`). An approval shows as "Waiting for approval", any other check as
+  "Waiting". The approval was verified on a real run; the other checks were not. The stage is placed
+  in the environment where the pipeline's most recent record for the same stage name is, across all
+  mapped environments, since a stage can deploy to different environments over time. A stage that
+  never deployed is not shown.
   The earlier record is looked up only in the pages already read for the work item's runs (at least
   the newest 200 per environment). Paging further to find it would cost up to `MAX_PAGES` per mapped
   environment for a stage that never deployed there, so it is deliberately not done.
