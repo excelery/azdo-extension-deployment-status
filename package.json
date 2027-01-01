@@ -8,7 +8,9 @@
   "overrides": {
     "azure-devops-extension-api": {
       "azure-devops-extension-sdk": "$azure-devops-extension-sdk"
-    }
+    },
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.25"
   },
   "scripts": {
     "clean": "rimraf ./dist ./out",
