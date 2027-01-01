@@ -24,10 +24,6 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: react-dom
         update-types: [version-update:semver-major]
-      # Vite, which vitest runs on, accepts sass 1 only, so npm cannot install
-      # sass 2 beside it.
-      - dependency-name: sass
-        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
