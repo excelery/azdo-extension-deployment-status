@@ -141,7 +141,7 @@ export function toDeploymentRecords(
 }
 
 /**
- * Deployments running or waiting for an approval are shown only for pipelines that show all
+ * Deployments running or waiting for approvals and checks are shown only for pipelines that show all
  * deployments.
  */
 export function shownDeployments(
@@ -150,9 +150,14 @@ export function shownDeployments(
 ): DeploymentRecord[] {
     return deployments.filter(
         (deployment) =>
-            (deployment.result !== "inProgress" && deployment.result !== "waitingForApproval") ||
+            !isUnfinished(deployment) ||
             deploymentsShown(configs.get(pipelineKey(deployment.projectId, deployment.definitionId))) === "all"
     );
+}
+
+/** Running, or waiting for approvals and checks. */
+export function isUnfinished({ result }: DeploymentRecord): boolean {
+    return result === "inProgress" || result === "waitingForApproval" || result === "waiting";
 }
 
 /** An environment and its deployment records, as read. */
@@ -162,7 +167,7 @@ export interface EnvironmentRecords {
 }
 
 /**
- * A stage waiting for an approval has no deployment record, so its environment is not known. A stage
+ * A stage waiting for approvals and checks has no deployment record, so its environment is not known. A stage
  * can deploy to different environments over time, so it is placed only in the environment of the
  * pipeline's most recent record for the same stage. A stage that never deployed before is not shown.
  */
@@ -174,7 +179,7 @@ export function waitingDeployments(runs: Run[], environments: EnvironmentRecords
         if (!pipeline) {
             continue;
         }
-        for (const stageName of run.waitingStages) {
+        for (const { name: stageName, result } of run.waitingStages) {
             let latest: { environment: EnvironmentSummary; record: RawDeploymentRecord } | undefined;
             for (const { environment, raw } of environments) {
                 if ((environment.projectId || "") !== pipeline.projectId) {
@@ -203,7 +208,7 @@ export function waitingDeployments(runs: Run[], environments: EnvironmentRecords
                     pipelineName: pipeline.name,
                     runId: run.id,
                     runName: run.name,
-                    result: "waitingForApproval",
+                    result,
                     finishTime: "",
                 });
             }
@@ -275,8 +280,8 @@ function isLaterAttempt(a: DeploymentRecord, b: DeploymentRecord): boolean {
  * completed run again on each new run. Those later runs inherit the work item without introducing it, so
  * only the first deployment per environment and stage is kept, as the environment's Work items tab does.
  *
- * The first successful run wins; when nothing succeeded, the earliest run still running or waiting for an
- * approval; and when nothing else exists, the earliest failed one. Runs are ordered by run id, which grows
+ * The first successful run wins; when nothing succeeded, the earliest run still running or
+ * waiting for approvals and checks; and when nothing else exists, the earliest failed one. Runs are ordered by run id, which grows
  * with the time a run was queued.
  */
 export function firstDeployments(records: DeploymentRecord[]): DeploymentRecord[] {
@@ -299,6 +304,7 @@ function progressOf(record: DeploymentRecord): number {
             return 2;
         case "inProgress":
         case "waitingForApproval":
+        case "waiting":
             return 1;
         default:
             return 0;

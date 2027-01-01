@@ -13,8 +13,8 @@ export const DEPLOYMENT_TYPES: DeploymentType[] = ["unmapped", "development", "s
 export const DEPLOYMENT_TYPE_ORDER: DeploymentType[] = ["production", "staging", "development"];
 
 /**
- * - all: from completed runs and runs in progress, including deployments running or waiting for an
- *   approval.
+ * - all: from completed runs and runs in progress, including deployments running or waiting for
+ *   approvals and checks.
  * - completedDeployments: completed deployments only, from completed runs and runs in progress.
  * - completedRuns: completed deployments of completed runs only.
  */
@@ -105,6 +105,7 @@ export interface DeploymentRecord {
         | "partiallySucceeded"
         | "inProgress"
         | "waitingForApproval"
+        | "waiting"
         | "unknown";
     /** Empty while unfinished. */
     finishTime: string;

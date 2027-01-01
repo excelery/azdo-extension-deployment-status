@@ -75,8 +75,8 @@ class PipelineRunService {
     }
 
     /**
-     * The runs' deployments in the environments the configs map, and their stages waiting for an
-     * approval.
+     * The runs' deployments in the environments the configs map, and their stages waiting for
+     * approvals and checks.
      */
     public async deploymentsOf(runs: Run[], configs: Map<string, PipelineConfig>): Promise<DeploymentRecord[]> {
         const environments = mappedEnvironments(configs);

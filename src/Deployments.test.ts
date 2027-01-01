@@ -401,17 +401,18 @@ describe("unfinished deployments", () => {
 describe("shownDeployments", () => {
     const running = record({ runId: 101, finishTime: "", result: "inProgress" });
     const waiting = record({ runId: 102, recordId: 0, finishTime: "", result: "waitingForApproval" });
+    const held = record({ runId: 103, recordId: 0, finishTime: "", result: "waiting" });
     const finished = record({ runId: 100 });
 
     it("keeps running and waiting deployments when the pipeline shows all deployments", () => {
         const configs = new Map([["proj-1", config()]]);
-        expect(shownDeployments([finished, running, waiting], configs)).toEqual([finished, running, waiting]);
+        expect(shownDeployments([finished, running, waiting, held], configs)).toEqual([finished, running, waiting, held]);
     });
 
     it("keeps only completed deployments otherwise", () => {
         for (const shown of ["completedDeployments", "completedRuns"] as const) {
             const configs = new Map([["proj-1", config({ deploymentsShown: shown })]]);
-            expect(shownDeployments([finished, running, waiting], configs)).toEqual([finished]);
+            expect(shownDeployments([finished, running, waiting, held], configs)).toEqual([finished]);
         }
     });
 });
@@ -474,6 +475,12 @@ describe("firstDeployments", () => {
         const later = record({ runId: 20, runName: "later" });
 
         expect(firstDeployments([later, partial]).map((r) => r.runName)).toEqual(["partial"]);
+    });
+
+    it("keeps a run waiting for a check over a failed one", () => {
+        const failed = record({ runId: 10, runName: "failed", result: "failed" });
+        const held = record({ runId: 20, runName: "held", result: "waiting", finishTime: "", recordId: 0 });
+        expect(firstDeployments([failed, held]).map((r) => r.runName)).toEqual(["held"]);
     });
 
     it("shows the earliest run waiting for an approval when nothing succeeded in the environment", () => {
